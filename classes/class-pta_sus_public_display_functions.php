@@ -1251,16 +1251,9 @@ class PTA_SUS_Public_Display_Functions {
 			if ($use_divs) {
 				$additional_div_class = apply_filters('pta_sus_additional_task_table_class_divs', '');
 				$return .= '<div class="pta-sus-tasks-table ' . esc_attr($additional_div_class) . '">';
-				ob_start();
-				include(PTA_VOLUNTEER_SUS_DIR . 'views/task-view-divs-header-row-html.php');
-				$return .= ob_get_clean();
 			} else {
 				$additional_table_class = apply_filters('pta_sus_additional_task_table_class', '');
-				$return .= '<table class="pta-sus pta-sus-tasks ' . esc_attr($additional_table_class) . '"><thead class="pta-sus-table-head">';
-				ob_start();
-				include(PTA_VOLUNTEER_SUS_DIR . 'views/task-view-table-header-row-html.php');
-				$return .= ob_get_clean();
-				$return .= '</thead><tbody>';
+				$return .= '<table class="pta-sus pta-sus-tasks ' . esc_attr($additional_table_class) . '">';
 			}
 
 			$column_data = self::get_task_row_data($task, $date, $sheet_id, $volunteer, $show_clear, $no_signups);
@@ -1276,7 +1269,7 @@ class PTA_SUS_Public_Display_Functions {
 				ob_start();
 				include(PTA_VOLUNTEER_SUS_DIR . 'views/task-view-table-rows-html.php');
 				$return .= ob_get_clean();
-				$return .= '</tbody></table>'; // close body and table
+				$return .= '</table>'; // close table
 			}
 
 			$return .= apply_filters('pta_sus_after_single_task_list', '', $task, $date);

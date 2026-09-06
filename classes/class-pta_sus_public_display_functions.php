@@ -1168,6 +1168,10 @@ class PTA_SUS_Public_Display_Functions {
 
 		$return .= '<div class="pta-sus-sheets tasks">';
 
+		if ($show_date && !empty($date) && '0000-00-00' != $date) {
+			$return .= '<div class="pta-sus date-header">' . mysql2date( get_option('date_format'), $date, $translate = true ) . '</div>';
+		}
+
 		foreach ($tasks as $task) {
 			// Use the task's get_dates_array() method instead of manual parsing
 			$task_dates = $task->get_dates_array();
@@ -1233,7 +1237,7 @@ class PTA_SUS_Public_Display_Functions {
 			$template_vars = array(
 				'task' => $task,
 				'date' => $date,
-				'show_date' => $show_date,
+				'show_date' => false,
 				'show_time' => self::get_display_option('show_time', true),
 				'start_time_header' => self::get_display_option('start_time_header', ''),
 				'end_time_header' => self::get_display_option('end_time_header', ''),

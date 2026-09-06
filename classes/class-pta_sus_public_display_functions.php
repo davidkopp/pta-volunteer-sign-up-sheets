@@ -292,7 +292,6 @@ class PTA_SUS_Public_Display_Functions {
 			'title_header' => apply_filters('pta_sus_public_output', __('Title', 'pta-volunteer-sign-up-sheets'), 'title_header'),
 			'start_date_header' => apply_filters('pta_sus_public_output', __('Start Date', 'pta-volunteer-sign-up-sheets'), 'start_date_header'),
 			'end_date_header' => apply_filters('pta_sus_public_output', __('End Date', 'pta-volunteer-sign-up-sheets'), 'end_date_header'),
-			'open_spots_header' => apply_filters('pta_sus_public_output', __('Open Spots', 'pta-volunteer-sign-up-sheets'), 'open_spots_header'),
 			'start_time_header' => apply_filters('pta_sus_public_output', __('Start Time', 'pta-volunteer-sign-up-sheets'), 'start_time_header'),
 			'end_time_header' => apply_filters('pta_sus_public_output', __('End Time', 'pta-volunteer-sign-up-sheets'), 'end_time_header'),
 			'item_details_header' => apply_filters('pta_sus_public_output', __('Item Details', 'pta-volunteer-sign-up-sheets'), 'item_details_header'),
@@ -987,9 +986,31 @@ class PTA_SUS_Public_Display_Functions {
 		$start_date_header = self::get_display_option('start_date_header');
 		$show_date_end = self::get_display_option('show_date_end', true);
 		$end_date_header = self::get_display_option('end_date_header');
-		$open_spots_header = self::get_display_option('open_spots_header');
 		$use_divs = self::get_display_option('use_divs', false);
 		$hidden = self::get_display_option('hidden', '');
+
+		// Collect per-sheet task signup counts and the union of task titles across displayed sheets
+		$sheet_task_signup_counts = array();
+		$sheet_task_titles = array();
+		$all_task_titles = array();
+		foreach ($sheets AS $sheet) {
+			if ('Single' == $sheet->type) {
+				if ($date && $date != $sheet->first_date) continue;
+			} else {
+				$dates = PTA_SUS_Sheet_Functions::get_all_task_dates_for_sheet($sheet->id);
+				if ($date && !in_array($date, $dates)) continue;
+			}
+			$task_signup_counts = PTA_SUS_Sheet_Functions::get_sheet_task_signup_counts($sheet->id);
+			$sheet_task_signup_counts[$sheet->id] = $task_signup_counts;
+			$sheet_titles = array();
+			$sheet_tasks = PTA_SUS_Task_Functions::get_tasks($sheet->id);
+			foreach ($sheet_tasks as $task) {
+				$sheet_titles[] = $task->title;
+				$all_task_titles[] = $task->title;
+			}
+			$sheet_task_titles[$sheet->id] = $sheet_titles;
+		}
+		$all_task_titles = array_values(array_unique($all_task_titles));
 
 		$return = apply_filters('pta_sus_before_sheet_list_table', '');
 		$return .= '<div class="pta-sus-sheets main">';
@@ -1001,7 +1022,9 @@ class PTA_SUS_Public_Display_Functions {
 		if ($show_date_end) {
 			$columns['column-date_end'] = $end_date_header;
 		}
-		$columns['column-open_spots'] = $open_spots_header;
+		foreach ($all_task_titles as $task_title) {
+			$columns['task-' . sanitize_title($task_title)] = $task_title;
+		}
 		$columns['column-view_link'] = '';
 		$columns = apply_filters('pta_sus_sheet_column_headers', $columns, $sheets, $atts);
 
@@ -1032,9 +1055,8 @@ class PTA_SUS_Public_Display_Functions {
 			} else {
 				$is_hidden = $hidden;
 			}
-			$open_spots = (PTA_SUS_Sheet_Functions::get_sheet_total_spots($sheet->id) - PTA_SUS_Sheet_Functions::get_sheet_signup_count($sheet->id));
-			$number_spots = $sheet->no_signups ? '' : absint($open_spots);
-			$open_spots_display = apply_filters('pta_sus_public_output', $number_spots, 'sheet_number_open_spots', absint($open_spots));
+			$signup_count = isset($sheet_task_signup_counts[$sheet->id]) ? array_sum($sheet_task_signup_counts[$sheet->id]) : 0;
+			$open_spots = (PTA_SUS_Sheet_Functions::get_sheet_total_spots($sheet->id) - $signup_count);
 			$sheet_args = array('sheet_id' => $sheet->id, 'date' => false, 'signup_id' => false, 'task_id' => false);
 			$sheet_url = apply_filters('pta_sus_view_sheet_url', add_query_arg($sheet_args), $sheet);
 			$ongoing_label = apply_filters('pta_sus_public_output', __('Ongoing', 'pta-volunteer-sign-up-sheets'), 'ongoing_event_type_start_end_label');
@@ -1063,7 +1085,16 @@ class PTA_SUS_Public_Display_Functions {
 			if ($show_date_end) {
 				$row_data['column-date_end'] = $end_date;
 			}
-			$row_data['column-open_spots'] = $open_spots_display;
+			$task_signup_counts = isset($sheet_task_signup_counts[$sheet->id]) ? $sheet_task_signup_counts[$sheet->id] : array();
+			$sheet_titles = isset($sheet_task_titles[$sheet->id]) ? $sheet_task_titles[$sheet->id] : array();
+			foreach ($all_task_titles as $task_title) {
+				if (!$sheet->no_signups && in_array($task_title, $sheet_titles, true)) {
+					$count = isset($task_signup_counts[$task_title]) ? absint($task_signup_counts[$task_title]) : 0;
+				} else {
+					$count = '';
+				}
+				$row_data['task-' . sanitize_title($task_title)] = ('' === $count) ? '&nbsp;' : apply_filters('pta_sus_public_output', $count, 'sheet_number_open_spots', $count);
+			}
 			$row_data['column-view_link'] = $view_link;
 			$row_data = apply_filters('pta_sus_sheet_display_row_data', $row_data, $sheet, $date);
 

@@ -593,10 +593,21 @@ class PTA_SUS_Sheet_Functions {
     }
 
     public static function get_sheet_signup_count($sheet_id, $date = '') {
+        return array_sum(self::get_sheet_task_signup_counts($sheet_id, $date));
+    }
+
+    /**
+     * Count signups for a sheet, grouped by task title
+     *
+     * @param int $sheet_id
+     * @param string $date
+     * @return array Map of task_title => signup count
+     */
+    public static function get_sheet_task_signup_counts($sheet_id, $date = '') {
         global $wpdb;
         $sheet_id = absint($sheet_id);
         if (empty($sheet_id)) {
-            return 0;
+            return array();
         }
 
         $signup_table = self::$signup_table;
@@ -605,12 +616,13 @@ class PTA_SUS_Sheet_Functions {
 
         $sql = "
         SELECT 
-            {$signup_table}.item_qty AS item_qty,
-            {$task_table}.enable_quantities AS enable_quantities 
+            {$task_table}.title AS task_title,
+            SUM(CASE WHEN {$task_table}.enable_quantities = 'YES' THEN {$signup_table}.item_qty ELSE 1 END) AS signup_count 
         FROM {$task_table} 
-        RIGHT OUTER JOIN {$signup_table} ON {$task_table}.id = {$signup_table}.task_id 
+        INNER JOIN {$signup_table} ON {$task_table}.id = {$signup_table}.task_id 
         WHERE {$task_table}.sheet_id = %d 
         AND (%s <= ADDDATE({$signup_table}.date, 1) OR {$signup_table}.date = '0000-00-00') 
+        GROUP BY {$task_table}.id, {$task_table}.title 
     ";
 
         $prepare_args = array($sheet_id, $now);
@@ -621,16 +633,12 @@ class PTA_SUS_Sheet_Functions {
 
         $results = $wpdb->get_results($wpdb->prepare($sql, ...$prepare_args));
 
-        $count = 0;
+        $counts = array();
         foreach ($results as $result) {
-            if ('YES' === $result->enable_quantities) {
-                $count += absint($result->item_qty);
-            } else {
-                $count++;
-            }
+            $counts[$result->task_title] = absint($result->signup_count);
         }
 
-        return $count;
+        return $counts;
     }
 
     /**

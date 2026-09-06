@@ -3840,13 +3840,6 @@ msgid "End Date"
 msgstr "Enddatum"
 
 # @ pta_volunteer_sus
-#: classes/class-pta_sus_public.php:439
-#: classes/class-pta_sus_public_display_functions.php:294
-#: classes/widget.php:119
-msgid "Open Spots"
-msgstr "Offene Plätze"
-
-# @ pta_volunteer_sus
 #: classes/class-pta_sus_public.php:441
 #: classes/class-pta_sus_public_display_functions.php:300
 msgid "No Event Chair contact info provided"

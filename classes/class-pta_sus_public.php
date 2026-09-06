@@ -153,13 +153,7 @@ class PTA_SUS_Public {
 	 */
 	private $end_date_header;
 	
-	/**
-	 * Header text for open spots column
-	 * 
-	 * @var string
-	 */
-	private $open_spots_header;
-	
+
 	/**
 	 * Message to display when no contact info is provided
 	 * 
@@ -377,7 +371,6 @@ class PTA_SUS_Public {
 				'title_header' => $this->title_header,
 				'start_date_header' => $this->start_date_header,
 				'end_date_header' => $this->end_date_header,
-				'open_spots_header' => $this->open_spots_header,
 				'start_time_header' => $this->start_time_header,
 				'end_time_header' => $this->end_time_header,
 				'item_details_header' => $this->item_details_header,
@@ -436,7 +429,6 @@ class PTA_SUS_Public {
 	    $this->title_header = apply_filters( 'pta_sus_public_output', __('Title', 'pta-volunteer-sign-up-sheets'), 'title_header' );
 	    $this->start_date_header = apply_filters( 'pta_sus_public_output', __('Start Date', 'pta-volunteer-sign-up-sheets'), 'start_date_header' );
 	    $this->end_date_header = apply_filters( 'pta_sus_public_output', __('End Date', 'pta-volunteer-sign-up-sheets'), 'end_date_header' );
-	    $this->open_spots_header = apply_filters( 'pta_sus_public_output', __('Open Spots', 'pta-volunteer-sign-up-sheets'), 'open_spots_header' );
 	    $this->date_header = apply_filters( 'pta_sus_public_output', __('Date', 'pta-volunteer-sign-up-sheets'), 'date_header' );
 	    $this->no_contact_message = apply_filters( 'pta_sus_public_output', __('No Event Chair contact info provided', 'pta-volunteer-sign-up-sheets'), 'no_contact_message' );
 	    $this->contact_label = apply_filters( 'pta_sus_public_output', __('Contact:', 'pta-volunteer-sign-up-sheets'), 'contact_label' );

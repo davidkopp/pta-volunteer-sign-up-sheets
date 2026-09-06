@@ -984,8 +984,6 @@ class PTA_SUS_Public_Display_Functions {
 		$title_header = self::get_display_option('title_header');
 		$show_date_start = self::get_display_option('show_date_start', true);
 		$start_date_header = self::get_display_option('start_date_header');
-		$show_date_end = self::get_display_option('show_date_end', true);
-		$end_date_header = self::get_display_option('end_date_header');
 		$use_divs = self::get_display_option('use_divs', false);
 		$hidden = self::get_display_option('hidden', '');
 
@@ -1018,9 +1016,6 @@ class PTA_SUS_Public_Display_Functions {
 		$columns['column-title'] = $title_header;
 		if ($show_date_start) {
 			$columns['column-date_start'] = $start_date_header;
-		}
-		if ($show_date_end) {
-			$columns['column-date_end'] = $end_date_header;
 		}
 		foreach ($all_task_titles as $task_title) {
 			$columns['task-' . sanitize_title($task_title)] = $task_title;
@@ -1072,7 +1067,6 @@ class PTA_SUS_Public_Display_Functions {
 
 			$title = '<a class="pta-sus-link view" href="' . esc_url($sheet_url) . '">' . esc_html($sheet->title) . '</a>' . $is_hidden;
 			$start_date = (empty($sheet->first_date) || $sheet->first_date == '0000-00-00') ? $ongoing_label : pta_datetime(get_option('date_format'), strtotime($sheet->first_date));
-			$end_date = (empty($sheet->last_date) || $sheet->last_date == '0000-00-00') ? $ongoing_label : pta_datetime(get_option('date_format'), strtotime($sheet->last_date));
 			$view_link = ($open_spots > 0) ? '<a class="pta-sus-link view" href="' . esc_url($sheet_url) . '">' . esc_html($view_signup_text) . '</a>' : '&#10004; ' . esc_html($sheet_filled_text);
 			// allow extensions to modify the view link
 			$view_link = apply_filters('pta_sus_view_link_for_sheet', $view_link, $sheet, $open_spots);

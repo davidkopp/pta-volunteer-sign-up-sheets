@@ -152,6 +152,7 @@ class PTA_SUS_Options_Manager {
 			// Server-side DataTables (6.2.0)
 			'admin_dt_server_side'                 => 'off',
 			'admin_dt_threshold'                   => 500,
+			'separate_signup_task'                 => '',
 		);
 
 		return apply_filters( 'pta_sus_main_options_defaults', $defaults );

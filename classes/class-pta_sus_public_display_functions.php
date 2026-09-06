@@ -280,6 +280,7 @@ class PTA_SUS_Public_Display_Functions {
 			'phone_required' => $main_options['phone_required'] ?? true,
 			'suppress_duplicates' => $main_options['suppress_duplicates'] ?? true,
 			'use_divs' => isset($main_options['use_divs']) && $main_options['use_divs'],
+			'separate_signup_task' => $main_options['separate_signup_task'] ?? '',
 			'show_time' => true,
 			'show_date_start' => true,
 			'show_date_end' => true,
@@ -296,6 +297,7 @@ class PTA_SUS_Public_Display_Functions {
 			'end_time_header' => apply_filters('pta_sus_public_output', __('End Time', 'pta-volunteer-sign-up-sheets'), 'end_time_header'),
 			'item_details_header' => apply_filters('pta_sus_public_output', __('Item Details', 'pta-volunteer-sign-up-sheets'), 'item_details_header'),
 			'date_header' => apply_filters('pta_sus_public_output', __('Date', 'pta-volunteer-sign-up-sheets'), 'date_header'),
+			'attendance_header' => apply_filters('pta_sus_public_output', __('Teilnahme / Absage', 'pta-volunteer-sign-up-sheets'), 'attendance_header'),
 			'task_item_header' => apply_filters('pta_sus_public_output', __('Task/Item', 'pta-volunteer-sign-up-sheets'), 'task_item_header'),
 			'item_qty_header' => apply_filters('pta_sus_public_output', __('Item Qty', 'pta-volunteer-sign-up-sheets'), 'item_qty_header'),
 			'contact_label' => apply_filters('pta_sus_public_output', __('Contact:', 'pta-volunteer-sign-up-sheets'), 'contact_label'),
@@ -1427,12 +1429,10 @@ class PTA_SUS_Public_Display_Functions {
 		$use_divs = self::get_display_option('use_divs', false);
 		$title_header = self::get_display_option('title_header', '');
 		$date_header = self::get_display_option('date_header', '');
-		$task_item_header = self::get_display_option('task_item_header', '');
 		$start_time_header = self::get_display_option('start_time_header', '');
 		$end_time_header = self::get_display_option('end_time_header', '');
 		$item_details_header = self::get_display_option('item_details_header', '');
 		$item_qty_header = self::get_display_option('item_qty_header', '');
-		$na_text = apply_filters('pta_sus_public_output', __('N/A', 'pta-volunteer-sign-up-sheets'), 'not_applicable_text');
 
 		$return = '';
 		if (!$volunteer->is_validated()) {
@@ -1455,166 +1455,197 @@ class PTA_SUS_Public_Display_Functions {
 		$times = 'no' !== $show_time;
 		$details = !$main_options['hide_signups_details_qty'];
 
+		$separate_task = trim((string) self::get_display_option('separate_signup_task', ''));
+		$attendance_header = self::get_display_option('attendance_header', '');
+
 		if (!empty($signups)) {
 			$return .= apply_filters('pta_sus_before_user_signups_list_headers', '');
 			$return .= '<h3 class="pta-sus user-heading">' . apply_filters('pta_sus_public_output', __('You have signed up for the following', 'pta-volunteer-sign-up-sheets'), 'user_signups_list_headers_h3') . '</h3>';
 			$return .= '<h4 class="pta-sus user-heading">' . apply_filters('pta_sus_public_output', __('Click on Clear to remove yourself from a signup.', 'pta-volunteer-sign-up-sheets'), 'user_signups_list_headers_h4') . '</h4>';
-			$return .= apply_filters('pta_sus_before_user_signups_list_table', '');
-			$return .= '<div class="pta-sus-sheets user">';
 
-			if ($use_divs) {
-				$return .= '<div class="pta-sus-sheets-table">
+			$return .= apply_filters('pta_sus_before_user_signups_list_table', '');
+			$return .= self::render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $start_time_header, $end_time_header, $item_details_header, $item_qty_header, $separate_task);
+		}
+		$return .= apply_filters('pta_sus_after_user_signups_list_table', '');
+		return $return;
+	}
+
+	/**
+	 * Render a single user signups table
+	 *
+	 * @param array $signups Signups to render
+	 * @param bool $use_divs Whether to use divs instead of table markup
+	 * @param bool $times Whether to show time columns
+	 * @param bool $details Whether to show details/qty columns
+	 * @param string $title_header Title column header
+	 * @param string $date_header Date column header
+	 * @param string $attendance_header Attendance column header
+	 * @param string $start_time_header Start time column header
+	 * @param string $end_time_header End time column header
+	 * @param string $item_details_header Item details column header
+	 * @param string $item_qty_header Item qty column header
+	 * @param string $separate_task Task name that marks an Absage
+	 * @return string HTML output for the table
+	 */
+	private static function render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $start_time_header, $end_time_header, $item_details_header, $item_qty_header, $separate_task) {
+		$main_options = self::get_main_options();
+		$na_text = apply_filters('pta_sus_public_output', __('N/A', 'pta-volunteer-sign-up-sheets'), 'not_applicable_text');
+		$attendance_yes = apply_filters('pta_sus_public_output', __('Teilnahme', 'pta-volunteer-sign-up-sheets'), 'user_signups_attendance_yes');
+		$attendance_no = apply_filters('pta_sus_public_output', __('Absage', 'pta-volunteer-sign-up-sheets'), 'user_signups_attendance_no');
+		$return = '<div class="pta-sus-sheets user">';
+
+		if ($use_divs) {
+			$return .= '<div class="pta-sus-sheets-table">
                             <div class="pta-sus-sheets-row pta-sus-header-row">
                                 <div class="column-title head">' . esc_html($title_header) . '</div>
                                 <div class="column-date head">' . esc_html($date_header) . '</div>
-                                <div class="column-task head">' . esc_html($task_item_header) . '</div>';
-			} else {
-				$return .= '
+                                <div class="column-attendance head">' . esc_html($attendance_header) . '</div>';
+		} else {
+			$return .= '
                         <table class="pta-sus pta-sus-sheets">
                         <thead class="pta-sus-table-head">
                             <tr class="pta-sus pta-sus-header-row">
                                 <th class="column-title">' . esc_html($title_header) . '</th>
                                 <th class="column-date">' . esc_html($date_header) . '</th>
-                                <th class="column-task">' . esc_html($task_item_header) . '</th>';
+                                <th class="column-attendance">' . esc_html($attendance_header) . '</th>';
+		}
+
+		$return .= apply_filters('pta_sus_user_signups_list_headers_after_task', '', $use_divs);
+
+		if ($times) {
+			if ($use_divs) {
+				$return .= '
+                                <div class="column-start-time head" >' . esc_html($start_time_header) . '</div>
+                                <div class="column-end-time head" >' . esc_html($end_time_header) . '</div>';
+			} else {
+				$return .= '
+                                <th class="column-time start" >' . esc_html($start_time_header) . '</th>
+                                <th class="column-time end" >' . esc_html($end_time_header) . '</th>';
+			}
+		}
+
+		if ($details) {
+			if ($use_divs) {
+				$return .= '
+	                                <div class="column-details head" >' . esc_html($item_details_header) . '</div>
+	                                <div class="column-qty head" >' . esc_html($item_qty_header) . '</div>';
+			} else {
+				$return .= '
+	                                <th class="column-details" >' . esc_html($item_details_header) . '</th>
+	                                <th class="column-qty" >' . esc_html($item_qty_header) . '</th>';
+			}
+		}
+
+		if ($use_divs) {
+			$return .= '<div class="column-clear_link head">&nbsp;</div>';
+		} else {
+			$return .= '<th class="column-clear_link">&nbsp;</th>';
+		}
+
+		$return .= apply_filters('pta_sus_user_signups_list_headers_after_clear', '', $use_divs);
+
+		if ($use_divs) {
+			$return .= '</div>';
+		} else {
+			$return .= '</tr>';
+		}
+
+		if (!$use_divs) {
+			$return .= '</thead><tbody>';
+		}
+
+		foreach ($signups as $signup) {
+			$sheet = false;
+			$url = false;
+
+			// Get the sheet through the task (task_id is always available on signups)
+			// Both pta_sus_get_task() and pta_sus_get_sheet() use class-level caching
+			$task = pta_sus_get_task($signup->task_id);
+			if ($task) {
+				$sheet = pta_sus_get_sheet($task->sheet_id);
 			}
 
-			$return .= apply_filters('pta_sus_user_signups_list_headers_after_task', '', $use_divs);
+			if (isset($main_options['volunteer_page_id']) && absint($main_options['volunteer_page_id']) > 0) {
+				$url = get_permalink(absint($main_options['volunteer_page_id']));
+			}
+			if ($url && $sheet) {
+				$sheet_args = array('sheet_id' => $sheet->id, 'date' => false, 'signup_id' => false, 'task_id' => false);
+				$url = apply_filters('pta_sus_view_sheet_url', add_query_arg($sheet_args, $url), $sheet);
+			}
+
+			if ($sheet && pta_sus_show_clear($sheet, $signup->signup_date, $signup->time_start)) {
+				$clear_args = array('sheet_id' => false, 'task_id' => false, 'signup_id' => (int)$signup->id);
+				$raw_clear_url = add_query_arg($clear_args);
+				$clear_url = wp_nonce_url($raw_clear_url, 'pta_sus_clear_signup');
+				$clear_text = apply_filters('pta_sus_public_output', __('Clear', 'pta-volunteer-sign-up-sheets'), 'clear_signup_link_text');
+			} else {
+				$clear_url = '';
+				$clear_text = '';
+			}
+
+			if ($url) {
+				$title = '<a href="' . $url . '" title="' . esc_attr($signup->title) . '">' . esc_html($signup->title) . '</a>';
+			} else {
+				$title = esc_html($signup->title);
+			}
+
+			if ($use_divs) {
+				$return .= '<div class="pta-sus-sheets-row">
+                            <div class="column-title">' . $title . '</div>
+                            <div class="column-date">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</div>
+                            <div class="column-attendance">' . esc_html(($signup->task_title === $separate_task) ? $attendance_no : $attendance_yes) . '</div>';
+			} else {
+				$return .= '<tr class="pta-sus signup">
+                            <td class="pta-sus title-td" data-label="' . esc_attr($title_header) . '">' . $title . '</td>
+                            <td class="pta-sus date-td" data-label="' . esc_attr($date_header) . '">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</td>
+                            <td class="pta-sus attendance-td" data-label="' . esc_attr($attendance_header) . '">' . esc_html(($signup->task_title === $separate_task) ? $attendance_no : $attendance_yes) . '</td>';
+			}
+
+			$return .= apply_filters('pta_sus_user_signups_list_content_after_task', '', $signup, $use_divs);
 
 			if ($times) {
 				if ($use_divs) {
 					$return .= '
-                                <div class="column-start-time head" >' . esc_html($start_time_header) . '</div>
-                                <div class="column-end-time head" >' . esc_html($end_time_header) . '</div>';
+                            <div class="column-start-time" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</div>
+                            <div class="column-end-time" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</div>';
 				} else {
 					$return .= '
-                                <th class="column-time start" >' . esc_html($start_time_header) . '</th>
-                                <th class="column-time end" >' . esc_html($end_time_header) . '</th>';
+                            <td class="pta-sus start-time-td" data-label="' . esc_attr($start_time_header) . '" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</td>
+                            <td class="pta-sus end-time-td" data-label="' . esc_attr($end_time_header) . '" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</td>';
 				}
 			}
-
 			if ($details) {
 				if ($use_divs) {
 					$return .= '
-	                                <div class="column-details head" >' . esc_html($item_details_header) . '</div>
-	                                <div class="column-qty head" >' . esc_html($item_qty_header) . '</div>';
+	                            <div class="column-item" >' . (("" !== $signup->item) ? esc_html($signup->item) : esc_html($na_text)) . '</div>
+	                            <div class="column-qty" >' . (("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($na_text)) . '</div>';
 				} else {
 					$return .= '
-	                                <th class="column-details" >' . esc_html($item_details_header) . '</th>
-	                                <th class="column-qty" >' . esc_html($item_qty_header) . '</th>';
+	                            <td class="pta-sus item-td" data-label="' . esc_attr($item_details_header) . '" >' . (("" !== $signup->item) ? esc_html($signup->item) : esc_html($na_text)) . '</td>
+	                            <td class="pta-sus qty-td" data-label="' . esc_attr($item_qty_header) . '" >' . (("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($na_text)) . '</td>';
 				}
 			}
-
 			if ($use_divs) {
-				$return .= '<div class="column-clear_link head">&nbsp;</div>';
+				$return .= '<div class="column-clear" ><a class="pta-sus-link clear-signup clear-signup-link" href="' . esc_url($clear_url) . '">' . esc_html($clear_text) . '</a></div>';
 			} else {
-				$return .= '<th class="column-clear_link">&nbsp;</th>';
+				$return .= '<td class="pta-sus clear-td" data-label="" ><a class="pta-sus-link clear-signup clear-signup-link" href="' . esc_url($clear_url) . '">' . esc_html($clear_text) . '</a></td>';
 			}
 
-			$return .= apply_filters('pta_sus_user_signups_list_headers_after_clear', '', $use_divs);
+			$return .= apply_filters('pta_sus_user_signups_list_content_after_clear', '', $signup, $use_divs);
 
 			if ($use_divs) {
 				$return .= '</div>';
 			} else {
 				$return .= '</tr>';
 			}
-
-			if (!$use_divs) {
-				$return .= '</thead><tbody>';
-			}
-
-			foreach ($signups as $signup) {
-				$sheet = false;
-				$url = false;
-
-				// Get the sheet through the task (task_id is always available on signups)
-				// Both pta_sus_get_task() and pta_sus_get_sheet() use class-level caching
-				$task = pta_sus_get_task($signup->task_id);
-				if ($task) {
-					$sheet = pta_sus_get_sheet($task->sheet_id);
-				}
-
-				if (isset($main_options['volunteer_page_id']) && absint($main_options['volunteer_page_id']) > 0) {
-					$url = get_permalink(absint($main_options['volunteer_page_id']));
-				}
-				if ($url && $sheet) {
-					$sheet_args = array('sheet_id' => $sheet->id, 'date' => false, 'signup_id' => false, 'task_id' => false);
-					$url = apply_filters('pta_sus_view_sheet_url', add_query_arg($sheet_args, $url), $sheet);
-				}
-
-				if ($sheet && pta_sus_show_clear($sheet, $signup->signup_date, $signup->time_start)) {
-					$clear_args = array('sheet_id' => false, 'task_id' => false, 'signup_id' => (int)$signup->id);
-					$raw_clear_url = add_query_arg($clear_args);
-					$clear_url = wp_nonce_url($raw_clear_url, 'pta_sus_clear_signup');
-					$clear_text = apply_filters('pta_sus_public_output', __('Clear', 'pta-volunteer-sign-up-sheets'), 'clear_signup_link_text');
-				} else {
-					$clear_url = '';
-					$clear_text = '';
-				}
-
-				if ($url) {
-					$title = '<a href="' . $url . '" title="' . esc_attr($signup->title) . '">' . esc_html($signup->title) . '</a>';
-				} else {
-					$title = esc_html($signup->title);
-				}
-
-				if ($use_divs) {
-					$return .= '<div class="pta-sus-sheets-row">
-                            <div class="column-title">' . $title . '</div>
-                            <div class="column-date">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</div>
-                            <div class="column-task" >' . esc_html($signup->task_title) . '</div>';
-				} else {
-					$return .= '<tr class="pta-sus signup">
-                            <td class="pta-sus title-td" data-label="' . esc_attr($title_header) . '">' . $title . '</td>
-                            <td class="pta-sus date-td" data-label="' . esc_attr($date_header) . '">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</td>
-                            <td class="pta-sus task-td" data-label="' . esc_attr($task_item_header) . '">' . esc_html($signup->task_title) . '</td>';
-				}
-
-				$return .= apply_filters('pta_sus_user_signups_list_content_after_task', '', $signup, $use_divs);
-
-				if ($times) {
-					if ($use_divs) {
-						$return .= '
-                            <div class="column-start-time" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</div>
-                            <div class="column-end-time" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</div>';
-					} else {
-						$return .= '
-                            <td class="pta-sus start-time-td" data-label="' . esc_attr($start_time_header) . '" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</td>
-                            <td class="pta-sus end-time-td" data-label="' . esc_attr($end_time_header) . '" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</td>';
-					}
-				}
-				if ($details) {
-					if ($use_divs) {
-						$return .= '
-	                            <div class="column-item" >' . (("" !== $signup->item) ? esc_html($signup->item) : esc_html($na_text)) . '</div>
-	                            <div class="column-qty" >' . (("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($na_text)) . '</div>';
-					} else {
-						$return .= '
-	                            <td class="pta-sus item-td" data-label="' . esc_attr($item_details_header) . '" >' . (("" !== $signup->item) ? esc_html($signup->item) : esc_html($na_text)) . '</td>
-	                            <td class="pta-sus qty-td" data-label="' . esc_attr($item_qty_header) . '" >' . (("" !== $signup->item_qty) ? (int)$signup->item_qty : esc_html($na_text)) . '</td>';
-					}
-				}
-				if ($use_divs) {
-					$return .= '<div class="column-clear" ><a class="pta-sus-link clear-signup clear-signup-link" href="' . esc_url($clear_url) . '">' . esc_html($clear_text) . '</a></div>';
-				} else {
-					$return .= '<td class="pta-sus clear-td" data-label="" ><a class="pta-sus-link clear-signup clear-signup-link" href="' . esc_url($clear_url) . '">' . esc_html($clear_text) . '</a></td>';
-				}
-
-				$return .= apply_filters('pta_sus_user_signups_list_content_after_clear', '', $signup, $use_divs);
-
-				if ($use_divs) {
-					$return .= '</div>';
-				} else {
-					$return .= '</tr>';
-				}
-			}
-
-			if ($use_divs) {
-				$return .= '</div></div>';
-			} else {
-				$return .= '</tbody></table></div>';
-			}
 		}
-		$return .= apply_filters('pta_sus_after_user_signups_list_table', '');
+
+		if ($use_divs) {
+			$return .= '</div></div>';
+		} else {
+			$return .= '</tbody></table></div>';
+		}
+
 		return $return;
 	}
 

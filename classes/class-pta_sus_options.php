@@ -106,6 +106,7 @@ class PTA_SUS_Options {
 	    add_settings_field('signup_redirect', __('Redirect Sign Ups to Main Page?', 'pta-volunteer-sign-up-sheets'), array($this, 'signup_redirect_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('suppress_duplicates', __('Suppress Duplicate Output?', 'pta-volunteer-sign-up-sheets'), array($this, 'suppress_duplicates_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('use_divs', __('Use divs?', 'pta-volunteer-sign-up-sheets'), array($this, 'use_divs_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
+	    add_settings_field('separate_signup_task', __('Absage Task Name', 'pta-volunteer-sign-up-sheets'), array($this, 'separate_signup_task_text_input'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('disable_css', __('Disable plugin CSS?', 'pta-volunteer-sign-up-sheets'), array($this, 'disable_css_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('enable_mobile_css', __('Enable Mobile CSS?', 'pta-volunteer-sign-up-sheets'), array($this, 'enable_mobile_css_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
 	    add_settings_field('disable_user_signups', __('Disable User Signups List?', 'pta-volunteer-sign-up-sheets'), array($this, 'disable_user_signups_checkbox'), 'pta_volunteer_sus_main', 'pta_volunteer_main');
@@ -313,6 +314,7 @@ class PTA_SUS_Options {
 		    'hide_task_after_start_time'           => 'bool',
 		    'admin_dt_server_side'                 => 'text',
 		    'admin_dt_threshold'                   => 'integer',
+		    'separate_signup_task'                 => 'text',
 	    );
     	return $this->validate_options($inputs, $fields, $options);
     }
@@ -463,6 +465,11 @@ class PTA_SUS_Options {
     public function test_mode_message_text_input() {
         echo '<input id="test_mode_message" name="pta_volunteer_sus_main_options[test_mode_message]" size="80" type="text" value="'.esc_attr($this->main_options["test_mode_message"]).'" />';
         echo '<em> ' . __('The message users see on volunteer sign-up pages when in test mode.', 'pta-volunteer-sign-up-sheets') . '</em>';
+    }
+
+    public function separate_signup_task_text_input() {
+	    echo '<input id="separate_signup_task" name="pta_volunteer_sus_main_options[separate_signup_task]" size="40" type="text" value="'.esc_attr($this->main_options["separate_signup_task"]).'" />';
+        echo '<em> ' . __('The task name that marks a signup as an Absage (cancellation) in the user signups list. Signups for this task are shown with the "Absage" value in the attendance column; all others show "Teilnahme". Leave blank to treat all signups as "Teilnahme".', 'pta-volunteer-sign-up-sheets') . '</em>';
     }
 
     public function login_required_message_text_input() {

@@ -1389,7 +1389,7 @@ class PTA_SUS_Public_Display_Functions {
                             <h2>' . esc_html($sheet->title) . '</h2>
                     ';
 				if (!$main_options['hide_contact_info']) {
-					$return .= '<h2>' . $display_chair . '</h2>';
+					$return .= '<p class="pta-sus contact-info">' . $display_chair . '</p>';
 				}
 			} else {
 				$return .= '<div class="pta-sus-sheet">';

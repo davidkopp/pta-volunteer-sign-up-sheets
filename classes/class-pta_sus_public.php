@@ -1241,7 +1241,7 @@ class PTA_SUS_Public {
 			    clearLinks.forEach(function(link) {
 			        link.addEventListener('click', function(e) {
 			            e.preventDefault();
-			            if(confirm('Are you sure you want to clear this signup?')) {
+			            if(confirm('Bist du dir sicher, dass du den Eintrag löschen magst?')) {
 			                window.location.href = this.href;
 			            }
 			        });

@@ -768,6 +768,10 @@ msgstr ""
 msgid "End Time"
 msgstr ""
 
+#: classes/class-pta_sus_public_display_functions.php:297
+msgid "Time"
+msgstr ""
+
 #: classes/admin-view-all-signups-html.php:57
 #: classes/admin-view-signups-html.php:26 classes/class-pta_sus_admin.php:4660
 #: classes/class-pta_sus_admin.php:4680

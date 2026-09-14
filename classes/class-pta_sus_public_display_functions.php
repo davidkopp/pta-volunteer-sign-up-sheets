@@ -294,6 +294,7 @@ class PTA_SUS_Public_Display_Functions {
 			'end_date_header' => apply_filters('pta_sus_public_output', __('End Date', 'pta-volunteer-sign-up-sheets'), 'end_date_header'),
 			'start_time_header' => apply_filters('pta_sus_public_output', __('Start Time', 'pta-volunteer-sign-up-sheets'), 'start_time_header'),
 			'end_time_header' => apply_filters('pta_sus_public_output', __('End Time', 'pta-volunteer-sign-up-sheets'), 'end_time_header'),
+			'time_header' => apply_filters('pta_sus_public_output', __('Time', 'pta-volunteer-sign-up-sheets'), 'time_header'),
 			'item_details_header' => apply_filters('pta_sus_public_output', __('Item Details', 'pta-volunteer-sign-up-sheets'), 'item_details_header'),
 			'date_header' => apply_filters('pta_sus_public_output', __('Date', 'pta-volunteer-sign-up-sheets'), 'date_header'),
 			'attendance_header' => apply_filters('pta_sus_public_output', __('Teilnahme / Absage', 'pta-volunteer-sign-up-sheets'), 'attendance_header'),
@@ -453,6 +454,24 @@ class PTA_SUS_Public_Display_Functions {
 		$row_data['column-end-time'] = $end_time;
 		$row_data['column-task'] = $task_title;
 		return $row_data;
+	}
+
+	/**
+	 * Format a task's start/end time as an inline range (e.g. "9:00 am – 10:00 am")
+	 *
+	 * @param object|null $task Task object
+	 * @return string Time range, or empty string if the task has no times
+	 */
+	private static function get_task_time_range($task) {
+		if (!$task) {
+			return '';
+		}
+		$start_time = !empty($task->time_start) ? pta_datetime(get_option('time_format'), strtotime($task->time_start)) : '';
+		$end_time = !empty($task->time_end) ? pta_datetime(get_option('time_format'), strtotime($task->time_end)) : '';
+		if ($start_time && $end_time) {
+			return $start_time . ' – ' . $end_time;
+		}
+		return $start_time ?: $end_time;
 	}
 
 	/**
@@ -974,6 +993,7 @@ class PTA_SUS_Public_Display_Functions {
 		if (!self::$initialized) {
 			self::initialize();
 		}
+		$main_options = self::get_main_options();
 
 		// Use provided date or get from display options
 		if ($date === null) {
@@ -984,12 +1004,15 @@ class PTA_SUS_Public_Display_Functions {
 		$title_header = self::get_display_option('title_header');
 		$show_date_start = self::get_display_option('show_date_start', true);
 		$start_date_header = self::get_display_option('start_date_header');
+		$show_time = self::get_display_option('show_time', true);
+		$time_header = self::get_display_option('time_header');
 		$use_divs = self::get_display_option('use_divs', false);
 		$hidden = self::get_display_option('hidden', '');
 
 		// Collect per-sheet task signup counts and the union of task titles across displayed sheets
 		$sheet_task_signup_counts = array();
 		$sheet_task_titles = array();
+		$sheet_first_tasks = array();
 		$all_task_titles = array();
 		foreach ($sheets AS $sheet) {
 			if ('Single' == $sheet->type) {
@@ -1007,8 +1030,42 @@ class PTA_SUS_Public_Display_Functions {
 				$all_task_titles[] = $task->title;
 			}
 			$sheet_task_titles[$sheet->id] = $sheet_titles;
+			$sheet_first_tasks[$sheet->id] = $sheet_tasks[0] ?? null;
 		}
 		$all_task_titles = array_values(array_unique($all_task_titles));
+
+		// Secondary sort by the displayed time range (first task's start time), following the date order.
+		// Sheets with no concrete date (Ongoing) stay last when configured to.
+		$order_by = $atts['order_by'] ?? 'first_date';
+		if ('first_date' === $order_by) {
+			$order = strtoupper($atts['order'] ?? 'ASC');
+			$dir = ('DESC' === $order) ? -1 : 1;
+			$ongoing_last = !empty($main_options['show_ongoing_last']);
+			$sort_index = array();
+			foreach ($sheets as $i => $s) {
+				$sort_index[$s->id] = $i;
+			}
+			usort($sheets, function ($a, $b) use ($sheet_first_tasks, $dir, $ongoing_last, $sort_index) {
+				$a_date = $a->first_date ?? '';
+				$b_date = $b->first_date ?? '';
+				$a_ongoing = (empty($a_date) || '0000-00-00' === $a_date);
+				$b_ongoing = (empty($b_date) || '0000-00-00' === $b_date);
+				if ($ongoing_last && $a_ongoing !== $b_ongoing) {
+					return $a_ongoing ? 1 : -1;
+				}
+				$cmp = strcmp($a_date, $b_date);
+				if (0 !== $cmp) {
+					return $dir * $cmp;
+				}
+				$a_time = !empty($sheet_first_tasks[$a->id]->time_start) ? $sheet_first_tasks[$a->id]->time_start : '';
+				$b_time = !empty($sheet_first_tasks[$b->id]->time_start) ? $sheet_first_tasks[$b->id]->time_start : '';
+				$cmp = strcmp($a_time, $b_time);
+				if (0 !== $cmp) {
+					return $dir * $cmp;
+				}
+				return ($sort_index[$a->id] ?? 0) <=> ($sort_index[$b->id] ?? 0);
+			});
+		}
 
 		$return = apply_filters('pta_sus_before_sheet_list_table', '');
 		$return .= '<div class="pta-sus-sheets main">';
@@ -1016,6 +1073,9 @@ class PTA_SUS_Public_Display_Functions {
 		$columns['column-title'] = $title_header;
 		if ($show_date_start) {
 			$columns['column-date_start'] = $start_date_header;
+		}
+		if ($show_time) {
+			$columns['column-time'] = $time_header;
 		}
 		foreach ($all_task_titles as $task_title) {
 			$columns['task-' . sanitize_title($task_title)] = $task_title;
@@ -1075,6 +1135,14 @@ class PTA_SUS_Public_Display_Functions {
 			$row_data['column-title'] = $title;
 			if ($show_date_start) {
 				$row_data['column-date_start'] = $start_date;
+			}
+			if ($show_time) {
+				// First task's times; blank for sheets without a concrete date
+				$time_range = '';
+				if (!empty($sheet->first_date) && '0000-00-00' != $sheet->first_date) {
+					$time_range = self::get_task_time_range($sheet_first_tasks[$sheet->id] ?? null);
+				}
+				$row_data['column-time'] = ('' !== $time_range) ? $time_range : '&nbsp;';
 			}
 			if ($show_date_end) {
 				$row_data['column-date_end'] = $end_date;
@@ -1168,8 +1236,31 @@ class PTA_SUS_Public_Display_Functions {
 
 		$return .= '<div class="pta-sus-sheets tasks">';
 
+		$show_time = self::get_display_option('show_time', true);
+
+		// Time once at the top, taken from the first task actually displayed
+		$first_task = null;
+		foreach ($tasks as $task) {
+			if ($date && !in_array($date, $task->get_dates_array())) continue;
+			if (!empty($main_options['disable_signup_after_start_time']) && !empty($main_options['hide_task_after_start_time']) && !pta_sus_allow_signup($task, $date)) {
+				continue;
+			}
+			$first_task = $task;
+			break;
+		}
+
+		$time_header = '';
+		if ($show_time && $first_task) {
+			$time_range = self::get_task_time_range($first_task);
+			if ('' !== $time_range) {
+				$time_header = ' ' . $time_range;
+			}
+		}
+
 		if ($show_date && !empty($date) && '0000-00-00' != $date) {
-			$return .= '<div class="pta-sus date-header">' . mysql2date( get_option('date_format'), $date, $translate = true ) . '</div>';
+			$return .= '<div class="pta-sus date-header">' . mysql2date( get_option('date_format'), $date, $translate = true ) . $time_header . '</div>';
+		} elseif ('' !== $time_header) {
+			$return .= '<div class="pta-sus date-header">' . ltrim($time_header) . '</div>';
 		}
 
 		foreach ($tasks as $task) {
@@ -1238,7 +1329,7 @@ class PTA_SUS_Public_Display_Functions {
 				'task' => $task,
 				'date' => $date,
 				'show_date' => false,
-				'show_time' => self::get_display_option('show_time', true),
+				'show_time' => false,
 				'start_time_header' => self::get_display_option('start_time_header', ''),
 				'end_time_header' => self::get_display_option('end_time_header', ''),
 			);
@@ -1451,8 +1542,7 @@ class PTA_SUS_Public_Display_Functions {
 		$use_divs = self::get_display_option('use_divs', false);
 		$title_header = self::get_display_option('title_header', '');
 		$date_header = self::get_display_option('date_header', '');
-		$start_time_header = self::get_display_option('start_time_header', '');
-		$end_time_header = self::get_display_option('end_time_header', '');
+		$time_header = self::get_display_option('time_header', '');
 		$item_details_header = self::get_display_option('item_details_header', '');
 		$item_qty_header = self::get_display_option('item_qty_header', '');
 
@@ -1486,7 +1576,7 @@ class PTA_SUS_Public_Display_Functions {
 			$return .= '<h4 class="pta-sus user-heading">' . apply_filters('pta_sus_public_output', __('Click on Clear to remove yourself from a signup.', 'pta-volunteer-sign-up-sheets'), 'user_signups_list_headers_h4') . '</h4>';
 
 			$return .= apply_filters('pta_sus_before_user_signups_list_table', '');
-			$return .= self::render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $start_time_header, $end_time_header, $item_details_header, $item_qty_header, $separate_task);
+			$return .= self::render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $time_header, $item_details_header, $item_qty_header, $separate_task);
 		}
 		$return .= apply_filters('pta_sus_after_user_signups_list_table', '');
 		return $return;
@@ -1502,14 +1592,13 @@ class PTA_SUS_Public_Display_Functions {
 	 * @param string $title_header Title column header
 	 * @param string $date_header Date column header
 	 * @param string $attendance_header Attendance column header
-	 * @param string $start_time_header Start time column header
-	 * @param string $end_time_header End time column header
+	 * @param string $time_header Time column header
 	 * @param string $item_details_header Item details column header
 	 * @param string $item_qty_header Item qty column header
 	 * @param string $separate_task Task name that marks an Absage
 	 * @return string HTML output for the table
 	 */
-	private static function render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $start_time_header, $end_time_header, $item_details_header, $item_qty_header, $separate_task) {
+	private static function render_signups_table($signups, $use_divs, $times, $details, $title_header, $date_header, $attendance_header, $time_header, $item_details_header, $item_qty_header, $separate_task) {
 		$main_options = self::get_main_options();
 		$na_text = apply_filters('pta_sus_public_output', __('N/A', 'pta-volunteer-sign-up-sheets'), 'not_applicable_text');
 		$attendance_yes = apply_filters('pta_sus_public_output', __('Teilnahme', 'pta-volunteer-sign-up-sheets'), 'user_signups_attendance_yes');
@@ -1520,31 +1609,35 @@ class PTA_SUS_Public_Display_Functions {
 			$return .= '<div class="pta-sus-sheets-table">
                             <div class="pta-sus-sheets-row pta-sus-header-row">
                                 <div class="column-title head">' . esc_html($title_header) . '</div>
-                                <div class="column-date head">' . esc_html($date_header) . '</div>
-                                <div class="column-attendance head">' . esc_html($attendance_header) . '</div>';
+                                <div class="column-date head">' . esc_html($date_header) . '</div>';
 		} else {
 			$return .= '
                         <table class="pta-sus pta-sus-sheets">
                         <thead class="pta-sus-table-head">
                             <tr class="pta-sus pta-sus-header-row">
                                 <th class="column-title">' . esc_html($title_header) . '</th>
-                                <th class="column-date">' . esc_html($date_header) . '</th>
-                                <th class="column-attendance">' . esc_html($attendance_header) . '</th>';
+                                <th class="column-date">' . esc_html($date_header) . '</th>';
 		}
-
-		$return .= apply_filters('pta_sus_user_signups_list_headers_after_task', '', $use_divs);
 
 		if ($times) {
 			if ($use_divs) {
 				$return .= '
-                                <div class="column-start-time head" >' . esc_html($start_time_header) . '</div>
-                                <div class="column-end-time head" >' . esc_html($end_time_header) . '</div>';
+                                <div class="column-time head" >' . esc_html($time_header) . '</div>';
 			} else {
 				$return .= '
-                                <th class="column-time start" >' . esc_html($start_time_header) . '</th>
-                                <th class="column-time end" >' . esc_html($end_time_header) . '</th>';
+                                <th class="column-time" >' . esc_html($time_header) . '</th>';
 			}
 		}
+
+		if ($use_divs) {
+			$return .= '
+                                <div class="column-attendance head">' . esc_html($attendance_header) . '</div>';
+		} else {
+			$return .= '
+                                <th class="column-attendance">' . esc_html($attendance_header) . '</th>';
+		}
+
+		$return .= apply_filters('pta_sus_user_signups_list_headers_after_task', '', $use_divs);
 
 		if ($details) {
 			if ($use_divs) {
@@ -1614,28 +1707,35 @@ class PTA_SUS_Public_Display_Functions {
 			if ($use_divs) {
 				$return .= '<div class="pta-sus-sheets-row">
                             <div class="column-title">' . $title . '</div>
-                            <div class="column-date">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</div>
-                            <div class="column-attendance">' . esc_html(($signup->task_title === $separate_task) ? $attendance_no : $attendance_yes) . '</div>';
+                            <div class="column-date">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</div>';
 			} else {
 				$return .= '<tr class="pta-sus signup">
                             <td class="pta-sus title-td" data-label="' . esc_attr($title_header) . '">' . $title . '</td>
-                            <td class="pta-sus date-td" data-label="' . esc_attr($date_header) . '">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</td>
+                            <td class="pta-sus date-td" data-label="' . esc_attr($date_header) . '">' . (($signup->signup_date == "0000-00-00") ? esc_html($na_text) : pta_datetime(get_option("date_format"), strtotime($signup->signup_date))) . '</td>';
+			}
+
+			if ($times) {
+				$time_range = self::get_task_time_range($signup);
+				$time_value = ('' !== $time_range) ? $time_range : esc_html($na_text);
+				if ($use_divs) {
+					$return .= '
+                            <div class="column-time" >' . $time_value . '</div>';
+				} else {
+					$return .= '
+                            <td class="pta-sus time-td" data-label="' . esc_attr($time_header) . '" >' . $time_value . '</td>';
+				}
+			}
+
+			if ($use_divs) {
+				$return .= '
+                            <div class="column-attendance">' . esc_html(($signup->task_title === $separate_task) ? $attendance_no : $attendance_yes) . '</div>';
+			} else {
+				$return .= '
                             <td class="pta-sus attendance-td" data-label="' . esc_attr($attendance_header) . '">' . esc_html(($signup->task_title === $separate_task) ? $attendance_no : $attendance_yes) . '</td>';
 			}
 
 			$return .= apply_filters('pta_sus_user_signups_list_content_after_task', '', $signup, $use_divs);
 
-			if ($times) {
-				if ($use_divs) {
-					$return .= '
-                            <div class="column-start-time" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</div>
-                            <div class="column-end-time" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</div>';
-				} else {
-					$return .= '
-                            <td class="pta-sus start-time-td" data-label="' . esc_attr($start_time_header) . '" >' . (empty($signup->time_start) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_start))) . '</td>
-                            <td class="pta-sus end-time-td" data-label="' . esc_attr($end_time_header) . '" >' . (empty($signup->time_end) ? esc_html($na_text) : pta_datetime(get_option("time_format"), strtotime($signup->time_end))) . '</td>';
-				}
-			}
 			if ($details) {
 				if ($use_divs) {
 					$return .= '

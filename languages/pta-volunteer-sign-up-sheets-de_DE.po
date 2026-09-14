@@ -717,6 +717,11 @@ msgid "End Time"
 msgstr "Endzeit"
 
 # @ pta_volunteer_sus
+#: classes/class-pta_sus_public_display_functions.php:297
+msgid "Time"
+msgstr "Zeit"
+
+# @ pta_volunteer_sus
 #: classes/admin-view-all-signups-html.php:52
 #: classes/admin-view-signups-html.php:26 classes/class-pta_sus_admin.php:4342
 #: classes/class-pta_sus_admin.php:4362

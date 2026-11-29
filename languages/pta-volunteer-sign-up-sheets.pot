@@ -5036,3 +5036,19 @@ msgstr ""
 #. Author URI of the plugin/theme
 msgid "https://stephensherrardplugins.com"
 msgstr ""
+
+#: classes/class-pta_sus_public_display_functions.php:1605
+msgid "Absage"
+msgstr ""
+
+#: classes/class-pta_sus_options.php:109
+msgid "Absage Task Name"
+msgstr ""
+
+#: classes/class-pta_sus_public_display_functions.php:300
+msgid "Teilnahme / Absage"
+msgstr ""
+
+#: classes/widget.php:119
+msgid "Open Spots"
+msgstr ""

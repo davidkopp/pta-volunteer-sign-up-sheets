@@ -408,9 +408,11 @@ class PTA_SUS_Signup_Functions {
      * @param string $firstname Volunteer first name
      * @param string $lastname Volunteer last name
      * @param bool $check_all Check across all sheets (default: false)
+     * @param int $ignore_sheet_id Sheet to leave out of the check (default: 0)
+     *                            Used when a new signup replaces the volunteer's signups on that sheet
      * @return bool True if duplicate time found, false if no conflict
      */
-    public static function check_duplicate_time_signup($sheet, $task, $signup_date, $firstname, $lastname, $check_all = false) {
+    public static function check_duplicate_time_signup($sheet, $task, $signup_date, $firstname, $lastname, $check_all = false, $ignore_sheet_id = 0) {
         // Don't check if task doesn't have both start and end times
         if (empty($task->time_start) || empty($task->time_end)) {
             return false;
@@ -454,6 +456,11 @@ class PTA_SUS_Signup_Functions {
                 continue;
             }
 
+            // Skip signups that are about to be replaced on this sheet
+            if ( $ignore_sheet_id > 0 && (int) $signup->sheet_id === (int) $ignore_sheet_id ) {
+                continue;
+            }
+
             // Create timestamps for existing signup
             $signup_start = strtotime('2015-01-01 ' . $signup->time_start);
             $signup_end = strtotime('2015-01-01 ' . $signup->time_end);
@@ -471,6 +478,47 @@ class PTA_SUS_Signup_Functions {
         }
 
         return false; // No conflicts
+    }
+
+    /**
+     * Delete a volunteer's other signups on the same sheet and date
+     *
+     * One signup per volunteer per event: a new signup replaces the volunteer's prior
+     * signups on that sheet and date. Signups on the same task are left alone, since
+     * those are governed by the task's Allow Duplicates setting.
+     * Identity matches can_modify_signup(): user ID when known, else name + email.
+     *
+     * @param int $sheet_id Sheet ID
+     * @param PTA_SUS_Signup|object $keep Signup that stays (its date and identity are used)
+     * @return int Number of deleted signups
+     */
+    public static function delete_other_signups_for_sheet_person($sheet_id, $keep) {
+        $sheet_id = absint($sheet_id);
+        if ($sheet_id < 1 || empty($keep->id)) {
+            return 0;
+        }
+
+        $user_id   = absint($keep->user_id);
+        $firstname = strtolower(trim((string) $keep->firstname));
+        $lastname  = strtolower(trim((string) $keep->lastname));
+        $email     = strtolower(trim((string) $keep->email));
+        $deleted   = 0;
+
+        $signups = self::get_signups(array('sheet_id' => $sheet_id, 'date' => $keep->date), true);
+        foreach ($signups as $signup) {
+            if ((int) $signup->id === (int) $keep->id || (int) $signup->task_id === (int) $keep->task_id) {
+                continue;
+            }
+            $same_person = ($user_id > 0 && absint($signup->user_id) === $user_id)
+                || (strtolower(trim((string) $signup->firstname)) === $firstname
+                    && strtolower(trim((string) $signup->lastname)) === $lastname
+                    && strtolower(trim((string) $signup->email)) === $email);
+            if ($same_person && $signup->delete()) {
+                $deleted++;
+            }
+        }
+
+        return $deleted;
     }
 
     /**

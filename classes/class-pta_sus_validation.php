@@ -240,6 +240,9 @@ class PTA_SUS_Validation {
 		$phone_required = $options['phone_required'] ?? true;
 		$no_phone = isset($options['no_phone']) && $options['no_phone'];
 		$no_global_overlap = isset($options['no_global_overlap']) && $options['no_global_overlap'];
+		// Set by the public signup form: the new signup replaces the volunteer's other signups
+		// on the same sheet, so those must not count as conflicts
+		$replace_same_sheet = !empty($options['replace_same_sheet_signups']);
 
 		$details_required = isset($task->details_required) && "YES" === $task->details_required;
 
@@ -329,7 +332,7 @@ class PTA_SUS_Validation {
 		// When editing, duplicate checks would incorrectly flag the user's own existing signup
 		$perform_duplicate_checks = apply_filters('pta_sus_perform_duplicate_checks', true, $task, $sheet);
 		if ($perform_duplicate_checks && $error_count === 0 && $editing_signup_id === 0) {
-			$error_count += self::check_signup_duplicates($posted, $task, $sheet, $no_global_overlap);
+			$error_count += self::check_signup_duplicates($posted, $task, $sheet, $no_global_overlap, $replace_same_sheet);
 		}
 
 		return $error_count;
@@ -343,9 +346,10 @@ class PTA_SUS_Validation {
 	 * @param PTA_SUS_Task|object $task Task object
 	 * @param PTA_SUS_Sheet|object $sheet Sheet object
 	 * @param bool $no_global_overlap Whether to check global overlap
+	 * @param bool $replace_same_sheet Whether signups on this sheet and date will be replaced
 	 * @return int Number of duplicate errors found
 	 */
-	public static function check_signup_duplicates($posted, $task, $sheet, $no_global_overlap = false) {
+	public static function check_signup_duplicates($posted, $task, $sheet, $no_global_overlap = false, $replace_same_sheet = false) {
 		$error_count = 0;
 
 		// Check for duplicate signups if not allowed
@@ -357,8 +361,9 @@ class PTA_SUS_Validation {
 		}
 
 		// Check for duplicate time signups (sheet-level)
+		// Skipped when replacing: those signups are deleted after the new one is added
 		$time_conflict_found = false;
-		if (!$sheet->duplicate_times) {
+		if (!$sheet->duplicate_times && !$replace_same_sheet) {
 			if (PTA_SUS_Signup_Functions::check_duplicate_time_signup($sheet, $task, $posted['signup_date'], $posted['signup_firstname'], $posted['signup_lastname'])) {
 				$error_count++;
 				$time_conflict_found = true;
@@ -369,7 +374,8 @@ class PTA_SUS_Validation {
 		// Check for global overlap if enabled — skip if sheet-level check already found a conflict
 		// to avoid showing the same message twice (both checks use the same error text).
 		if ($no_global_overlap && !$time_conflict_found) {
-			if (PTA_SUS_Signup_Functions::check_duplicate_time_signup($sheet, $task, $posted['signup_date'], $posted['signup_firstname'], $posted['signup_lastname'], $check_all = true)) {
+			$ignore_sheet_id = $replace_same_sheet ? absint($sheet->id) : 0;
+			if (PTA_SUS_Signup_Functions::check_duplicate_time_signup($sheet, $task, $posted['signup_date'], $posted['signup_firstname'], $posted['signup_lastname'], $check_all = true, $ignore_sheet_id)) {
 				$error_count++;
 				PTA_SUS_Messages::add_error(apply_filters('pta_sus_public_output', __('You are already signed up for another task in this time frame!', 'pta-volunteer-sign-up-sheets'), 'signup_duplicate_time_error_message'));
 			}

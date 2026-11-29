@@ -443,6 +443,8 @@ class PTA_SUS_Public {
 		// actions for other plugins to use for functions that are currently in this class
 	    add_filter('pta_sus_validate_signup', array($this, 'extension_validate_signup_form_fields'), 10, 2);
 		add_filter('pta_sus_add_signup',array($this, 'extension_add_signup'), 10, 3);
+		// One signup per volunteer per sheet: a new signup replaces the volunteer's earlier ones
+		add_action('pta_sus_after_add_signup', array($this, 'replace_existing_sheet_signup'), 10, 3);
     }
 
     /**
@@ -609,7 +611,10 @@ class PTA_SUS_Public {
 
 		// Use validation helper class for signup field validation
 		// This consolidates all validation logic while maintaining state management here
-		$validation_errors = PTA_SUS_Validation::validate_signup_fields($posted, $task, $sheet, $this->main_options);
+		// Flag the replace behavior so duplicate checks don't count the signup that is about to be replaced
+		$validation_options = $this->main_options;
+		$validation_options['replace_same_sheet_signups'] = true;
+		$validation_errors = PTA_SUS_Validation::validate_signup_fields($posted, $task, $sheet, $validation_options);
 		
 		// Update instance error count and filled flag
 		$this->err += $validation_errors;
@@ -732,6 +737,27 @@ class PTA_SUS_Public {
 	 */
 	public function extension_add_signup($signup_id, $posted, $signup_task_id) {
 		return $this->add_signup($posted, $signup_task_id);
+	}
+
+	/**
+	 * Keep one signup per volunteer per sheet: a new signup replaces the volunteer's
+	 * other signups on the same sheet and date.
+	 *
+	 * @since 6.7.3
+	 * @param array $posted Posted form data
+	 * @param int $task_id Task ID
+	 * @param int $signup_id ID of the signup that was just created
+	 * @return void
+	 * @hook pta_sus_after_add_signup
+	 * @see PTA_SUS_Signup_Functions::delete_other_signups_for_sheet_person()
+	 */
+	public function replace_existing_sheet_signup($posted, $task_id, $signup_id) {
+		$signup = pta_sus_get_signup(absint($signup_id));
+		$task   = pta_sus_get_task(absint($task_id));
+		if (!$signup || !$task) {
+			return;
+		}
+		PTA_SUS_Signup_Functions::delete_other_signups_for_sheet_person($task->sheet_id, $signup);
 	}
 
     /**
